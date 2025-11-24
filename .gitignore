@@ -1,0 +1,38 @@
+/build/
+/out/
+.gradle
+
+!/gradle/wrapper/gradle-wrapper.jar
+/gradle/wrapper/
+!/gradle/wrapper/gradle-wrapper.properties
+
+/bin/
+/target/
+
+*.jar
+*.war
+*.ear
+*.zip
+*.tar.gz
+
+*.log
+/logs/
+
+.idea/libraries
+
+.idea/
+*.iml             # Module files
+*.ipr             # Project files
+*.iws             # Workspace files
+.project
+.classpath
+.settings/
+
+.DS_Store
+
+.metadata
+bin/
+tmp/
+
+.apt_generated
+
