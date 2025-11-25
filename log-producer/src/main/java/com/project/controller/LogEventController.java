@@ -2,7 +2,6 @@ package com.project.controller;
 
 import com.project.model.LogEvent;
 import com.project.service.KafkaProducerService;
-import lombok.extern.java.Log;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
