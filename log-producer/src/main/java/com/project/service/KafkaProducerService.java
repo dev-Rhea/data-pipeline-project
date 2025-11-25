@@ -11,12 +11,11 @@ import org.springframework.stereotype.Service;
 public class KafkaProducerService {
 
     private final KafkaTemplate<String, LogEvent> kafkaTemplate;
+    private final String topicName;
 
-    @Value("${kafka.topic.raw-log:raw-user-log")
-    private String topicName;
-
-    public KafkaProducerService(KafkaTemplate<String, LogEvent> kafkaTemplate) {
+    public KafkaProducerService(KafkaTemplate<String, LogEvent> kafkaTemplate, @Value("${kafka.topic.raw-log:raw-user-log}") String topicName) {
         this.kafkaTemplate = kafkaTemplate;
+        this.topicName = topicName;
     }
 
     public void send(LogEvent logEvent) {
