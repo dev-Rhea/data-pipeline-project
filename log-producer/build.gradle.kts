@@ -4,7 +4,7 @@ plugins {
     id("io.spring.dependency-management") version "1.1.4"
 }
 
-group = "com.project.logproducer"
+group = "com.project.producer"
 version = "1.0-SNAPSHOT"
 
 repositories {
@@ -12,6 +12,7 @@ repositories {
 }
 
 dependencies {
+    implementation(project(":log-common"))
     // web
     implementation("org.springframework.boot:spring-boot-starter-web")
 

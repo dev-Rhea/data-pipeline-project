@@ -4,7 +4,7 @@ plugins {
     id("io.spring.dependency-management") version "1.1.4"
 }
 
-group = "com.project.logconsumer"
+group = "com.project.consumer"
 version = "1.0-SNAPSHOT"
 
 repositories {
@@ -12,14 +12,19 @@ repositories {
 }
 
 dependencies {
+    implementation(project(":log-common"))
     // kafka
     implementation("org.springframework.kafka:spring-kafka")
 
     // JPA
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
 
-    // PostegreSQL
+    // postgresSQL
     runtimeOnly("org.postgresql:postgresql")
+
+    // Jackson
+    implementation("com.fasterxml.jackson.core:jackson-databind")
+    implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
 
     // Lombok
     compileOnly("org.projectlombok:lombok")
