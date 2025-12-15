@@ -85,7 +85,7 @@ services:
 
   airflow-init:
     build:
-      context:
+      context: .
       dockerfile: /airflow/Dockerfile
     container_name: airflow-init
     entrypoint: /bin/bash -c "airflow db init && airflow users create --username admin --password admin --firstname Airflow --lastname User --role Admin --email admin@example.com"
@@ -99,7 +99,7 @@ services:
 
   airflow-webserver:
     build:
-      context:
+      context: .
       dockerfile: /airflow/Dockerfile
     container_name: airflow-webserver
     command: webserver
@@ -117,7 +117,7 @@ services:
 
   airflow-scheduler:
     build:
-      context:
+      context: .
       dockerfile: /airflow/Dockerfile
     container_name: airflow-scheduler
     command: scheduler
