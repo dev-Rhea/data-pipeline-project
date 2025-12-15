@@ -13,7 +13,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "raw_logs")
+@Table(name = "raw_log")
 @Getter
 @NoArgsConstructor
 public class RawLog {
@@ -51,9 +51,15 @@ public class RawLog {
         this.eventType = event.getEventType();
         this.pageUrl = event.getPageUrl();
         this.ipAddress = event.getIpAddress();
-        // 문자열 timestamp를 Instant 객체로 변환하여 저장
-        this.eventTimestamp = Instant.parse(event.getTimestamp());
-        // 현재 시각을 적재 시각으로 기록
+
+        if (event.getTimestamp() != null) {
+            this.eventTimestamp = Instant.parse(event.getTimestamp());
+        } else {
+            System.err.println(
+                "WARN: LogEvent timestamp is null for eventId: " + event.getEventId());
+            this.eventTimestamp = Instant.now();
+        }
+
         this.ingestionTimestamp = Instant.now();
         this.metadata = event.getMetadata();
     }
