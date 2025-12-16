@@ -1,4 +1,4 @@
-package com.project.repository;
+package com.project.log.entity;
 
 import com.project.model.LogEvent;
 import jakarta.persistence.Column;

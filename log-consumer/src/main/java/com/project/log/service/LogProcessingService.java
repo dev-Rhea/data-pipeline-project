@@ -1,8 +1,8 @@
-package com.project.service;
+package com.project.log.service;
 
 import com.project.model.LogEvent;
-import com.project.repository.RawLog;
-import com.project.repository.RawLogRepository;
+import com.project.log.entity.RawLog;
+import com.project.log.repository.RawLogRepository;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
