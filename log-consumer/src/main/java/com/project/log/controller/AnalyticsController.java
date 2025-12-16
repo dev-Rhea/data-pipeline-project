@@ -6,12 +6,18 @@ import com.project.log.service.AnalyticsService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@CrossOrigin(origins = "*", methods = {org.springframework.web.bind.annotation.RequestMethod.GET,
+    org.springframework.web.bind.annotation.RequestMethod.POST,
+    org.springframework.web.bind.annotation.RequestMethod.PUT,
+    org.springframework.web.bind.annotation.RequestMethod.DELETE,
+    org.springframework.web.bind.annotation.RequestMethod.OPTIONS})
 @RestController
-@RequestMapping("/api/v1/metrics")
+@RequestMapping("/api/v2/metrics")
 @RequiredArgsConstructor
 public class AnalyticsController {
 

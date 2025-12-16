@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DW 분석 대시보드 (Analysis API 연동)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+    .card { background-color: white; border-radius: 0.5rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+    th, td { padding: 0.75rem 1.5rem; }
+  </style>
+</head>
+<body class="p-8">
+
+<div id="app" class="max-w-6xl mx-auto space-y-8">
+  <h1 class="text-3xl font-bold text-gray-800">📊 데이터 파이프라인 최종 분석 결과 대시보드</h1>
+  <p class="text-gray-600">PostgreSQL DW에서 Airflow ETL을 거쳐 적재된 데이터를 Spring Boot Analysis API (Consumer: 8082)를 통해 조회한 결과입니다.</p>
+
+  <!-- DAU Metrics Card -->
+  <div class="card p-6">
+    <h2 class="text-2xl font-semibold text-indigo-600 mb-4">1. 일별 활동 지표 (DAU & 총 이벤트)</h2>
+    <div id="dau-data" class="overflow-x-auto">
+      <p class="text-gray-500">데이터 로딩 중...</p>
+    </div>
+  </div>
+
+  <!-- Conversion Rate Metrics Card -->
+  <div class="card p-6">
+    <h2 class="text-2xl font-semibold text-indigo-600 mb-4">2. 사용자 전환율 코호트 분석 (7일)</h2>
+    <div id="conversion-data" class="overflow-x-auto">
+      <p class="text-gray-500">데이터 로딩 중...</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Analysis API는 Log Consumer Service (Port 8082)에 구현되어 있습니다.
+  const API_BASE_URL = 'http://localhost:8082/api/v2/metrics';
+
+  // API 호출 및 테이블 생성 함수
+  async function fetchAndRenderData(endpoint, containerId, columns) {
+    const container = document.getElementById(containerId);
+    container.innerHTML = '<p class="text-indigo-500">API 호출 중...</p>';
+
+    try {
+      // API 호출
+      const response = await fetch(`${API_BASE_URL}/${endpoint}`);
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      const data = await response.json();
+
+      if (data.length === 0) {
+        container.innerHTML = '<p class="text-gray-500">조회된 데이터가 없습니다. (Producer로 로그를 전송하고 Airflow DAG를 실행하여 데이터를 DW에 적재했는지 확인하세요)</p>';
+        return;
+      }
+
+      // 테이블 생성
+      let tableHtml = `
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                ${columns.map(col => `<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">${col.header}</th>`).join('')}
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                `;
+
+      data.forEach(row => {
+        tableHtml += '<tr>';
+        columns.forEach(col => {
+          let value = row[col.key];
+          // 숫자 형식을 보기 좋게 포맷 (예: 소수점)
+          if (col.key.includes('conversionRate') && typeof value === 'number') {
+            value = value.toFixed(2) + '%';
+          } else if (col.key.includes('Date') && value) {
+            // Date 객체 대신 문자열 (Postgres DATE/Timestamp)로 가정하고 그대로 출력
+            value = value.toString().split('T')[0]; // 날짜 부분만 출력
+          }
+          tableHtml += `<td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${value}</td>`;
+        });
+        tableHtml += '</tr>';
+      });
+
+      tableHtml += '</tbody></table>';
+      container.innerHTML = tableHtml;
+
+    } catch (error) {
+      console.error('Error fetching data:', error);
+      container.innerHTML = `<p class="text-red-600 font-semibold">오류 발생: 분석 API 호출 실패. (Consumer 서비스 포트 8082가 실행 중인지 확인하세요)</p>`;
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    // 1. DAU 메트릭 로드 (API: /daily-activity)
+    const dauColumns = [
+      { key: 'activityDate', header: '날짜' },
+      { key: 'dailyActiveUsers', header: 'DAU (순 사용자)' },
+      { key: 'totalEvents', header: '총 이벤트 수' }
+    ];
+    fetchAndRenderData('daily-activity', 'dau-data', dauColumns);
+
+    // 2. 전환율 메트릭 로드 (API: /conversion-rate)
+    const conversionColumns = [
+      { key: 'cohortDate', header: '코호트 날짜' },
+      { key: 'totalUsersInCohort', header: '총 사용자' },
+      { key: 'convertedUsers', header: '전환 사용자 (7일)' },
+      { key: 'conversionRate', header: '전환율' }
+    ];
+    fetchAndRenderData('conversion-rate', 'conversion-data', conversionColumns);
+  });
+</script>
+</body>
+</html>
