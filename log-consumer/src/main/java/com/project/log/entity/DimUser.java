@@ -28,6 +28,7 @@ public class DimUser {
     @Column(name = "ip_address_initial", length = 40)
     private String ipAddressInitial;
 
-    @Column(name = "created_at", insertable = false, updatable = false)
+    @Column(name = "created_at", insertable = false, updatable = false,
+        columnDefinition = "TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP")
     private Instant createdAt;
 }

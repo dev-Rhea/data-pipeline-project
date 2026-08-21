@@ -6,6 +6,7 @@ import jakarta.persistence.ColumnResult;
 import jakarta.persistence.ConstructorResult;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.NamedNativeQuery;
 import jakarta.persistence.SqlResultSetMapping;
 import jakarta.persistence.Table;
@@ -19,7 +20,13 @@ import lombok.NoArgsConstructor;
  * 컬럼 구성은 dw_etl_pipeline.py 의 DDL과 일치해야 한다.
  */
 @Entity
-@Table(name = "fact_user_activity")
+@Table(
+    name = "fact_user_activity",
+    indexes = {
+        @Index(name = "idx_fact_user_activity_user", columnList = "user_id"),
+        @Index(name = "idx_fact_user_activity_event_time", columnList = "event_time")
+    }
+)
 @Getter
 @NoArgsConstructor
 @NamedNativeQuery(
@@ -94,6 +101,7 @@ public class FactUserActivity {
     @Column(name = "event_time")
     private Instant eventTime;
 
-    @Column(name = "load_time", insertable = false, updatable = false)
+    @Column(name = "load_time", insertable = false, updatable = false,
+        columnDefinition = "TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP")
     private Instant loadTime;
 }
