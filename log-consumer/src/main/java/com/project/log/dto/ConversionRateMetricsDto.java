@@ -1,12 +1,11 @@
 package com.project.log.dto;
 
-import java.math.BigDecimal;
-import java.sql.Date;
+import java.time.LocalDate;
 
 public record ConversionRateMetricsDto(
-    Date cohortDate,
-    BigDecimal totalUserCohort,
-    BigDecimal convertedUsers,
-    BigDecimal conversionRate
+    LocalDate cohortDate,
+    Long totalUsersInCohort,
+    Long convertedUsers,
+    Double conversionRate
 ) {
 }

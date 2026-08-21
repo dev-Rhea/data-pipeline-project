@@ -1,11 +1,11 @@
+from datetime import datetime, timedelta
+
 from airflow.models.dag import DAG
 from airflow.providers.postgres.operators.postgres import PostgresOperator
-from datetime import datetime
-from airflow.utils.dates import days_ago
 
 with DAG(
     dag_id="data_pipeline_dw_etl",
-    start_date=days_ago(1),
+    start_date=datetime(2026, 1, 1),
     schedule="@daily",
     catchup=False,
     tags=["etl", "postgres", "dw"],
@@ -14,10 +14,13 @@ with DAG(
         "email_on_failure": False,
         "email_on_retry": False,
         "retries": 1,
-    }
+        "retry_delay": timedelta(minutes=1),
+    },
 ) as dag:
 
     # 1. DW 테이블 생성 (IDEMPOTENT: IF NOT EXISTS)
+    #    타임스탬프는 TIMESTAMPTZ 로 둔다. log-consumer 의 JPA 엔티티가 Instant 를
+    #    사용하므로 두 쪽의 DDL 이 어긋나지 않아야 한다.
     create_dim_tables = PostgresOperator(
         task_id="create_dimension_tables",
         postgres_conn_id="data_warehouse_conn",
@@ -25,24 +28,30 @@ with DAG(
             -- 사용자 차원 테이블 (DIMENSION)
             CREATE TABLE IF NOT EXISTS dim_user (
                 user_id VARCHAR(50) PRIMARY KEY,
-                first_seen_at TIMESTAMP WITHOUT TIME ZONE,
+                first_seen_at TIMESTAMPTZ,
                 ip_address_initial VARCHAR(40),
-                created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+                created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
             );
 
             -- 사용자 활동 팩트 테이블 (FACT)
             CREATE TABLE IF NOT EXISTS fact_user_activity (
                 event_id VARCHAR(100) PRIMARY KEY,
-                user_id VARCHAR(50) NOT NULL REFERENCES dim_user(user_id),
+                user_id VARCHAR(50) NOT NULL,
                 event_type VARCHAR(50) NOT NULL,
                 page_url TEXT,
-                event_time TIMESTAMP WITHOUT TIME ZONE,
-                load_time TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+                event_time TIMESTAMPTZ,
+                load_time TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
             );
-        """
+
+            CREATE INDEX IF NOT EXISTS idx_fact_user_activity_user
+                ON fact_user_activity (user_id);
+            CREATE INDEX IF NOT EXISTS idx_fact_user_activity_event_time
+                ON fact_user_activity (event_time);
+        """,
     )
 
-    # Landing Zone (raw_log)에서 새로운 사용자 정보를 추출하여 DIM_USER에 적재
+    # 2. Landing Zone(raw_log)에서 신규 사용자를 추출해 DIM_USER 에 적재.
+    #    SCD: 최초 접속일은 한 번 정해지면 바뀌지 않으므로 충돌 시 무시한다.
     populate_dim_user = PostgresOperator(
         task_id="populate_dim_user",
         postgres_conn_id="data_warehouse_conn",
@@ -55,10 +64,11 @@ with DAG(
             FROM raw_log rl
             GROUP BY rl.user_id
             ON CONFLICT (user_id) DO NOTHING;
-        """
+        """,
     )
 
-    # Landing Zone (raw_log)의 모든 이벤트 데이터를 FACT 테이블로 적재
+    # 3. raw_log 의 이벤트를 FACT 에 적재. 이미 적재된 event_id 는 건너뛴다.
+    #    dim_user 에 없는 사용자의 이벤트는 다음 실행에서 다시 시도된다.
     populate_fact_user_activity = PostgresOperator(
         task_id="populate_fact_activity",
         postgres_conn_id="data_warehouse_conn",
@@ -71,18 +81,22 @@ with DAG(
                 rl.page_url,
                 rl.event_timestamp
             FROM raw_log rl
-            -- 중복 적재 방지를 위해 FACT 테이블에 없는 이벤트만 삽입
-            LEFT JOIN fact_user_activity fa ON rl.event_id = fa.event_id
-            WHERE fa.event_id IS NULL;
-        """
+            JOIN dim_user du ON du.user_id = rl.user_id
+            ON CONFLICT (event_id) DO NOTHING;
+        """,
     )
 
-    # 4. Landing Zone 데이터 정리 (선택 사항: 데이터 보존 기간에 따라)
+    # 4. Landing Zone 정리. FACT 에 적재된 것만 삭제해 유실을 막는다.
     cleanup_raw_log = PostgresOperator(
         task_id="cleanup_raw_log",
         postgres_conn_id="data_warehouse_conn",
-        sql="DELETE FROM raw_log WHERE event_timestamp < NOW() - INTERVAL '7 day';",
-        trigger_rule="all_done"
+        sql="""
+            DELETE FROM raw_log rl
+            WHERE rl.event_timestamp < NOW() - INTERVAL '7 day'
+              AND EXISTS (
+                  SELECT 1 FROM fact_user_activity fua WHERE fua.event_id = rl.event_id
+              );
+        """,
     )
 
     create_dim_tables >> populate_dim_user >> populate_fact_user_activity >> cleanup_raw_log

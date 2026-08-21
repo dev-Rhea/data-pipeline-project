@@ -1,11 +1,10 @@
 package com.project.log.dto;
 
-import java.math.BigInteger;
-import java.sql.Date;
+import java.time.LocalDate;
 
 public record DailyActivityMetricsDto(
-    Date activityDate,
-    BigInteger dailyActiveUsers,
-    BigInteger totalEvents
-    ) {
+    LocalDate activityDate,
+    Long dailyActiveUsers,
+    Long totalEvents
+) {
 }
