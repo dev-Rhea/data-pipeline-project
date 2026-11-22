@@ -36,3 +36,4 @@ tmp/
 
 .apt_generated
 
+__pycache__/

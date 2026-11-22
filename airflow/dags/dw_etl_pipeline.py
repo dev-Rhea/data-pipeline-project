@@ -51,18 +51,20 @@ with DAG(
     )
 
     # 2. Landing Zone(raw_log)에서 신규 사용자를 추출해 DIM_USER 에 적재.
-    #    SCD: 최초 접속일은 한 번 정해지면 바뀌지 않으므로 충돌 시 무시한다.
+    #    SCD Type 0: 최초 접속 정보는 한 번 정해지면 바뀌지 않으므로 충돌 시 무시한다.
+    #    최초 IP 는 MIN(ip_address)(문자열 최솟값)가 아니라 사용자의 첫 이벤트에서 가져온다.
+    #    같은 시각의 이벤트가 여럿이면 event_id 로 순서를 고정해 결과가 실행마다 같게 한다.
     populate_dim_user = PostgresOperator(
         task_id="populate_dim_user",
         postgres_conn_id="data_warehouse_conn",
         sql="""
             INSERT INTO dim_user (user_id, first_seen_at, ip_address_initial)
-            SELECT
+            SELECT DISTINCT ON (rl.user_id)
                 rl.user_id,
-                MIN(rl.event_timestamp) AS first_seen_at,
-                MIN(rl.ip_address) AS ip_address_initial
+                rl.event_timestamp AS first_seen_at,
+                rl.ip_address AS ip_address_initial
             FROM raw_log rl
-            GROUP BY rl.user_id
+            ORDER BY rl.user_id, rl.event_timestamp, rl.event_id
             ON CONFLICT (user_id) DO NOTHING;
         """,
     )
